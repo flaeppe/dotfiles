@@ -53,6 +53,17 @@ date: 2026-09-11
 # test
 """
 
+DECISION_NO_OVERVIEW = """---
+status: draft
+stage: Draft
+type: Decision
+date: 2026-12-03
+journal: me/feedback-queue
+expires: 2026-12-30
+---
+# test
+"""
+
 IN_PROGRESS_FENCED_CHECK = """---
 status: draft
 stage: In Progress
@@ -208,7 +219,23 @@ class PlanCheckGuardTest(unittest.TestCase):
         content = IN_PROGRESS_WITH_CHECK.replace("type: Build", "type: Proposal")
         result = self.write_result("foo/008-plan.md", content)
         self.assertEqual(result.returncode, 2)
-        self.assertIn("pick-one proposal -> Decision", result.stderr)
+        self.assertIn("pick-one proposal with a rollout -> Decision", result.stderr)
+        self.assertIn("goal plan or a round file -> Research", result.stderr)
+
+    def test_overview_hint_names_research_for_a_goal_plan_or_round_file(self):
+        content = DECISION_NO_OVERVIEW
+        result = self.write_result("foo/009-plan.md", content)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("(no ## Overview section)", result.stderr)
+        self.assertIn(
+            "A goal plan or a round file has no Overview: use type: Research",
+            result.stderr,
+        )
+
+    def test_overview_hint_absent_when_the_overview_is_not_the_violation(self):
+        result = self.write_result("foo/010-plan.md", IN_PROGRESS_NO_CHECK)
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("has no Overview", result.stderr)
 
     def test_new_plan_refusal_names_every_refusal_overview_and_verified_stamp(self):
         result = self.write_result(

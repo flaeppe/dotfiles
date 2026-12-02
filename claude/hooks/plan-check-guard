@@ -118,8 +118,17 @@ NO_FRONTMATTER_HINT: Final = (
 _UNKNOWN_TYPE: Final = "is not one of Research"
 UNKNOWN_TYPE_HINT: Final = (
     "Kinds with no type of their own: ask card or report -> Record; "
-    "pick-one proposal -> Decision; a goal's child step plan -> Build "
+    "pick-one proposal with a rollout -> Decision; a goal plan or a round "
+    "file -> Research; a goal's child step plan -> Build "
     "(Research when the step only finds out)."
+)
+# A Decision without the five-part Overview is refused with no type hint of
+# its own, yet goal plans and round files have no Overview to write.
+_MISSING_OVERVIEW: Final = "## Overview must hold"
+MISSING_OVERVIEW_HINT: Final = (
+    "A goal plan or a round file has no Overview: use type: Research "
+    "(Done when needed past Draft); a pick-one proposal with a rollout is "
+    "a Decision."
 )
 
 
@@ -274,6 +283,8 @@ def main() -> int:
         message_lines.append(NO_FRONTMATTER_HINT)
     if any(_UNKNOWN_TYPE in line for line in found):
         message_lines.append(UNKNOWN_TYPE_HINT)
+    if any(_MISSING_OVERVIEW in line for line in found):
+        message_lines.append(MISSING_OVERVIEW_HINT)
     if fenced_check_present(content):
         message_lines.append(
             "a (CHECK: ...) is present but inside a code fence -- fenced "
