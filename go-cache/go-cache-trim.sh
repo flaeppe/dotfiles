@@ -5,12 +5,17 @@
 #   1. age:  delete entries unused for GO_CACHE_MAX_AGE_MIN minutes.
 #   2. size: if the cache is still over GO_CACHE_MAX_SIZE_MB, delete the
 #            oldest-mtime entries until it is under.
+# Neither pass runs while a process named GO_CACHE_GO_PROCESS exists, because
+# an entry a running build still reads can be among the oldest. A cache over
+# twice the size cap is trimmed regardless, so it stays bounded on a machine
+# that always has a build running.
 #
 # Env: GO_CACHE_DIR (default ~/Library/Caches/go-build, basename must be
 # go-build), GO_CACHE_MAX_AGE_MIN (default 1440), GO_CACHE_MAX_SIZE_MB
-# (default 10240).
+# (default 10240), GO_CACHE_GO_PROCESS (default go).
 # Stdout: one line, "go-cache-trim: age pass removed N files (M MB), size pass
-# removed N files (M MB), now X MB".
+# removed N files (M MB), now X MB", or "go-cache-trim: skipped, a go command
+# is running".
 # Exit: non-zero, nothing deleted, when the directory is missing or misnamed
 # or an env var is not a number.
 set -eu
@@ -18,6 +23,7 @@ set -eu
 cache_dir=${GO_CACHE_DIR:-$HOME/Library/Caches/go-build}
 max_age_minutes=${GO_CACHE_MAX_AGE_MIN:-1440}
 max_size_mb=${GO_CACHE_MAX_SIZE_MB:-10240}
+go_process=${GO_CACHE_GO_PROCESS:-go}
 
 if [ ! -d "$cache_dir" ]; then
   echo "go-cache-trim: not a directory: $cache_dir" >&2
@@ -74,6 +80,11 @@ delete_oldest_kb() {
 }
 
 size_start_kb=$(size_kb)
+
+if [ "$size_start_kb" -le $((max_size_mb * 2 * 1024)) ] && pgrep -x "$go_process" > /dev/null; then
+  echo "go-cache-trim: skipped, a go command is running"
+  exit 0
+fi
 
 age_removed=$(find "$cache_dir" -type f -mmin "+$max_age_minutes" \
   ! -name trim.txt ! -name README -print -delete | wc -l | tr -d ' ')

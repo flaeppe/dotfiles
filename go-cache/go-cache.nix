@@ -3,7 +3,7 @@
 #
 # The script is a store copy run by /bin/sh, and launchd's bare PATH
 # (/usr/bin:/bin) already holds every tool it calls (find, stat, sort, du,
-# cut, wc).
+# cut, wc, pgrep).
 { pkgs, lib, config, ... }:
 
 let
