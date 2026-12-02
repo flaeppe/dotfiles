@@ -9,8 +9,8 @@
 #
 #   orphaned  detached and holding commits no ref contains; removing it destroys them
 #   dirty     uncommitted files, which exist in this directory and nowhere else
-#   stranded  commits on a branch that was never pushed
-#   merged    nothing the base branch does not already have
+#   stranded  commits on a branch that was never pushed and whose content the base lacks
+#   merged    nothing the base branch does not already have, by commit or by content
 #   gone      the branch was deleted upstream, which is what a squash merge leaves behind
 #   active    work in progress, and on the remote
 #
@@ -52,14 +52,37 @@ test -z "$ahead"; and set ahead 0
 # runs in, so that file differing says nothing about work that would be lost.
 set -l dirty (git -C $path status --porcelain -- . ':(exclude).claude/settings.local.json' 2>/dev/null | count)
 
+# Commits a squash merge or a cherry-pick rewrote are ahead of the base by hash and behind
+# it by content. A branch is landed when every commit has a patch-equivalent on the base
+# (`git cherry`), or when merging it into the base or the local default changes nothing.
+# A merge that conflicts is not landed: the branch's lines were edited afterwards, and
+# that is the case worth asking about.
+set -l isLanded 0
+if test -n "$branch"; and test -z "$upstream"; and test $ahead -gt 0
+    if test (git -C $root cherry $base $sha 2>/dev/null | string match -r '^\+' | count) -eq 0
+        set isLanded 1
+    else
+        for target in $base refs/heads/$local_base
+            git -C $root rev-parse --verify --quiet "$target^{commit}" >/dev/null; or continue
+            set -l merged_tree (git -C $root merge-tree --write-tree $target $sha 2>/dev/null | head -n 1)
+            test -n "$merged_tree"; or continue
+            if test "$merged_tree" = (git -C $root rev-parse "$target^{tree}")
+                set isLanded 1
+                break
+            end
+        end
+    end
+end
+
 set -l push
 set -l stranded 0
 if test -z "$branch"
     set push -
 else if test -z "$upstream"
-    # Never pushed at all, so everything past the base exists only in this repository.
+    # Never pushed at all, so everything past the base exists only in this repository --
+    # unless the base already holds its content.
     set push local
-    set stranded $ahead
+    test $isLanded -eq 0; and set stranded $ahead
 else if test "$track" = '[gone]'
     set push gone
 else if set -l m (string match -r 'ahead (\d+)' -- $track)
@@ -78,7 +101,7 @@ else if test $dirty -gt 0
     set state dirty
 else if test $stranded -gt 0
     set state stranded
-else if test $ahead -eq 0
+else if test $ahead -eq 0; or test $isLanded -eq 1
     set state merged
 else if test "$push" = gone
     set state gone

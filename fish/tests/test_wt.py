@@ -236,7 +236,7 @@ class WtRemoveTests(WtTestCase):
     def test_branch_with_a_commit_on_no_other_branch_is_refused(self):
         root = self.make_repo(local_ahead=3)
         tree = self.new_tree("w")
-        self.commit_in(tree, "unmerged work")
+        self.commit_file(tree, "unmerged.txt", "work\n")
         result = fish(root, "_wt_rm w 2>&1")
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("1 commit(s) that were never pushed", result.stdout)
@@ -245,7 +245,7 @@ class WtRemoveTests(WtTestCase):
     def test_refusal_counts_only_the_commits_the_default_lacks(self):
         root = self.make_repo(local_ahead=3)
         tree = self.new_tree("w", start="master")
-        self.commit_in(tree, "unmerged work")
+        self.commit_file(tree, "unmerged.txt", "work\n")
         result = fish(root, "_wt_rm w 2>&1")
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("1 commit(s) that were never pushed", result.stdout)
@@ -293,7 +293,7 @@ class WtRemoveTests(WtTestCase):
     def test_deleted_local_default_still_refuses_unmerged_work(self):
         root = self.make_repo(local_ahead=0)
         tree = self.new_tree("w")
-        self.commit_in(tree, "unmerged work")
+        self.commit_file(tree, "unmerged.txt", "work\n")
         git(root, "checkout", "-q", "-b", "side")
         git(root, "branch", "-D", "master")
         result = fish(root, "_wt_rm w 2>&1")
@@ -322,11 +322,55 @@ class WtRemoveTests(WtTestCase):
         root = self.make_repo(local_ahead=1, with_origin=False)
         merged = self.new_tree("merged")
         unmerged = self.new_tree("unmerged")
-        self.commit_in(unmerged, "unmerged work")
+        self.commit_file(unmerged, "unmerged.txt", "work\n")
         result = fish(root, "_wt_rm merged unmerged 2>&1")
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertFalse(merged.exists())
         self.assertTrue(unmerged.exists())
+
+    def commit_file(self, tree, name, text):
+        (tree / name).write_text(text)
+        git(tree, "add", name)
+        git(tree, "commit", "-q", "-m", f"add {name}")
+
+    def squash_into_default(self, root, branch):
+        git(root, "merge", "--squash", branch)
+        git(root, "commit", "-q", "-m", f"squash {branch}")
+        # The default moves on, so the branch's merge base is behind the default's tip.
+        self.commit_in(root, "later work")
+
+    def test_squash_merged_never_pushed_branch_is_removed_without_force(self):
+        root = self.make_repo(local_ahead=1)
+        tree = self.new_tree("w", start="master")
+        self.commit_file(tree, "a.txt", "one\n")
+        self.commit_file(tree, "b.txt", "two\n")
+        self.squash_into_default(root, "w")
+        result = fish(root, "_wt_rm w 2>&1")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertFalse(tree.exists())
+        self.assertIn("deleted branch w", result.stdout)
+        self.assertEqual(git(root, "branch", "--list", "w"), "")
+
+    def test_squash_merged_branch_with_a_later_commit_is_refused(self):
+        root = self.make_repo(local_ahead=1)
+        tree = self.new_tree("w", start="master")
+        self.commit_file(tree, "a.txt", "one\n")
+        self.squash_into_default(root, "w")
+        self.commit_file(tree, "c.txt", "after the squash\n")
+        result = fish(root, "_wt_rm w 2>&1")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("never pushed", result.stdout)
+        self.assertTrue(tree.exists())
+
+    def test_cherry_picked_never_pushed_branch_is_removed_without_force(self):
+        root = self.make_repo(local_ahead=1)
+        tree = self.new_tree("w", start="master")
+        self.commit_file(tree, "a.txt", "one\n")
+        git(root, "cherry-pick", "w")
+        self.commit_in(root, "later work")
+        result = fish(root, "_wt_rm w 2>&1")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertFalse(tree.exists())
 
 
 if __name__ == "__main__":

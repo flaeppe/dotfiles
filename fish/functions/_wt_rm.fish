@@ -181,8 +181,13 @@ for target in $argv
     end
     switch $state
         case merged
-            git -C $root branch -q -d $branch
-            and echo "       deleted branch $branch"
+            # -d refuses a branch whose commits the base holds only as a squash or
+            # cherry-pick; the verdict has already established nothing is lost.
+            if git -C $root branch -q -d $branch 2>/dev/null
+                echo "       deleted branch $branch"
+            else if git -C $root branch -q -D $branch
+                echo "       deleted branch $branch ("(string sub -l 8 -- $sha)", content already on $base)"
+            end
         case gone
             # -D, because a squash merge leaves the original commits unreachable from the base
             # and -d refuses them forever. The sha is printed so the reflog can undo this.

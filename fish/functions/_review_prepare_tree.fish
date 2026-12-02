@@ -156,6 +156,33 @@ for lockfile in yarn.lock package-lock.json pnpm-lock.yaml
         echo "$label: WARNING $lockfile differs from the main checkout's, so the linked node_modules is stale here -- remove the link and install in this worktree"
     end
 end
+
+# A workspace package the PR adds is absent from an install that predates it, so the linked
+# tree resolves every other workspace package and fails on that one alone (ERR_MODULE_NOT_FOUND,
+# TS2307). Judged only where the install hoists workspace packages into the root
+# `node_modules` -- a layout that links them per dependent has no root entry to look for.
+if test -L "$tree/node_modules"
+    set -l workspace_names
+    for manifest in (find "$tree" -name node_modules -prune -o -name .git -prune -o -name .worktrees -prune -o -name .review -prune -o -name package.json -print)
+        test "$manifest" = "$tree/package.json"; and continue
+        set -l package_name (jq -r '.name // empty' $manifest 2>/dev/null)
+        test -n "$package_name"; and set -a workspace_names $package_name
+    end
+    set -l missing_names
+    set -l hasHoistedPackage 0
+    for package_name in $workspace_names
+        if test -e "$tree/node_modules/$package_name"
+            set hasHoistedPackage 1
+        else
+            set -a missing_names $package_name
+        end
+    end
+    if test $hasHoistedPackage -eq 1
+        for package_name in $missing_names
+            echo "$label: WARNING: workspace package $package_name is not in the linked node_modules; install in the main checkout or here"
+        end
+    end
+end
 mkdir -p "$tree/.review"
 
 # Per-repo worktree preparation, for what copying and symlinking cannot express.
