@@ -254,7 +254,7 @@ class WtRemoveTests(WtTestCase):
     def test_forced_removal_says_why_the_branch_was_kept_and_how_to_delete_it(self):
         root = self.make_repo(local_ahead=0)
         tree = self.new_tree("w")
-        self.commit_in(tree, "unmerged work")
+        self.commit_file(tree, "unmerged.txt", "work\n")
         result = fish(root, "_wt_rm --force w 2>&1")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn(
@@ -266,7 +266,7 @@ class WtRemoveTests(WtTestCase):
     def test_forced_removal_deletes_a_branch_left_without_a_worktree(self):
         root = self.make_repo(local_ahead=0)
         tree = self.new_tree("w")
-        self.commit_in(tree, "unmerged work")
+        self.commit_file(tree, "unmerged.txt", "work\n")
         fish(root, "_wt_rm --force w 2>&1")
         result = fish(root, "_wt_rm --force w 2>&1")
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -276,7 +276,7 @@ class WtRemoveTests(WtTestCase):
     def test_unforced_removal_names_a_leftover_branch_and_keeps_it(self):
         root = self.make_repo(local_ahead=0)
         tree = self.new_tree("w")
-        self.commit_in(tree, "unmerged work")
+        self.commit_file(tree, "unmerged.txt", "work\n")
         fish(root, "_wt_rm --force w 2>&1")
         result = fish(root, "_wt_rm w 2>&1")
         self.assertEqual(result.returncode, 1, result.stdout)
