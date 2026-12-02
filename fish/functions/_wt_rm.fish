@@ -53,6 +53,23 @@ for target in $argv
         end
     end
     if test (count $matches) -eq 0
+        # A branch whose worktree is already gone. Never the default branch, and never one a
+        # worktree still holds under a different directory name.
+        set -l held_branches (for held in $records; string split -f3 \t -- $held; end)
+        if git -C $root show-ref --verify --quiet "refs/heads/$target"
+            and not contains -- $target $held_branches
+            and test "$target" != (string replace -r '^origin/' '' -- $base)
+            if set -q _flag_force
+                set -l leftover_tip (git -C $root rev-parse --short "refs/heads/$target")
+                git -C $root branch -q -D $target
+                and echo "wt rm: deleted leftover branch $target ($leftover_tip, no worktree)"
+                or set failed 1
+            else
+                echo "wt rm: no worktree matching '$target', but branch $target is left -- --force deletes it"
+                set failed 1
+            end
+            continue
+        end
         echo "wt rm: no worktree matching '$target'"
         set failed 1
         continue
@@ -172,7 +189,9 @@ for target in $argv
             git -C $root branch -q -D $branch
             and echo "       deleted branch $branch ("(string sub -l 8 -- $sha)", deleted upstream)"
         case '*'
-            echo "       kept branch $branch"
+            set -l why "worktree was $state"
+            test "$ahead" -gt 0; and set why "$ahead commit(s) not on $base"
+            echo "       kept branch $branch ($why) -- delete it with: git branch -D $branch"
     end
 end
 

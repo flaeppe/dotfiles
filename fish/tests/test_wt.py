@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,9 @@ GIT_ENV = {
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_SYSTEM": os.devnull,
 }
+
+
+BIND_SOCKET = "import socket; socket.socket(socket.AF_UNIX).bind('.s.PGSQL.5432')"
 
 
 def git(cwd, *args):
@@ -93,7 +97,7 @@ class WtNewWarningTests(WtTestCase):
         )
         tip = git(root, "rev-parse", "--short", "master")
         self.assertEqual(
-            lines[-1], f"wt new: to start from them, remove it and run: wt new x {tip}"
+            lines[-2], f"wt new: to start from them, remove it and run: wt new x {tip}"
         )
 
         remedy = fish(root, f"_wt_new y {tip} 2>&1")
@@ -102,6 +106,56 @@ class WtNewWarningTests(WtTestCase):
             git(root / ".worktrees" / "y", "rev-parse", "HEAD"),
             git(root, "rev-parse", "master"),
         )
+
+    def test_prints_the_worktree_path_as_the_last_line(self):
+        root = self.make_repo(local_ahead=0)
+        result = fish(root, "_wt_new x 2>&1")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.stdout.splitlines()[-1], str(root / ".worktrees" / "x"))
+
+    def test_copies_private_data_without_its_socket(self):
+        root = self.make_repo(local_ahead=0)
+        data = root / "_private" / ".data"
+        data.mkdir(parents=True)
+        (data / "keep").write_text("kept")
+        subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import socket; socket.socket(socket.AF_UNIX).bind('.s.PGSQL.5432')",
+            ],
+            cwd=data,
+            check=True,
+        )
+        result = fish(root, "_wt_new x 2>&1")
+        copied = root / ".worktrees" / "x" / "_private" / ".data"
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("cannot create special file", result.stdout)
+        self.assertEqual((copied / "keep").read_text(), "kept")
+        self.assertFalse((copied / ".s.PGSQL.5432").exists())
+
+    def test_existing_branch_under_another_name_says_no_branch_is_made(self):
+        root = self.make_repo(local_ahead=0)
+        git(root, "branch", "feature", "origin/master")
+        result = fish(root, "_wt_new x feature 2>&1")
+        tip = git(root, "rev-parse", "--short", "feature")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn(
+            f"no branch x is made; to start x from its tip: wt new x {tip}",
+            result.stdout,
+        )
+
+    def test_refusal_for_a_checked_out_branch_names_its_path_and_a_way_forward(self):
+        root = self.make_repo(local_ahead=0)
+        held = fish(root, "_wt_new held 2>&1")
+        self.assertEqual(held.returncode, 0, held.stdout)
+        tip = git(root, "rev-parse", "--short", "held")
+        result = fish(root, "_wt_new other held 2>&1")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(
+            f"already checked out at {root / '.worktrees' / 'held'}", result.stdout
+        )
+        self.assertIn(f"wt new other {tip}", result.stdout)
 
     def test_no_warning_when_local_default_matches_origin(self):
         root = self.make_repo(local_ahead=0)
@@ -196,6 +250,45 @@ class WtRemoveTests(WtTestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("1 commit(s) that were never pushed", result.stdout)
         self.assertTrue(tree.exists())
+
+    def test_forced_removal_says_why_the_branch_was_kept_and_how_to_delete_it(self):
+        root = self.make_repo(local_ahead=0)
+        tree = self.new_tree("w")
+        self.commit_in(tree, "unmerged work")
+        result = fish(root, "_wt_rm --force w 2>&1")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn(
+            "kept branch w (1 commit(s) not on origin/master) "
+            "-- delete it with: git branch -D w",
+            result.stdout,
+        )
+
+    def test_forced_removal_deletes_a_branch_left_without_a_worktree(self):
+        root = self.make_repo(local_ahead=0)
+        tree = self.new_tree("w")
+        self.commit_in(tree, "unmerged work")
+        fish(root, "_wt_rm --force w 2>&1")
+        result = fish(root, "_wt_rm --force w 2>&1")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("deleted leftover branch w", result.stdout)
+        self.assertEqual(git(root, "branch", "--list", "w"), "")
+
+    def test_unforced_removal_names_a_leftover_branch_and_keeps_it(self):
+        root = self.make_repo(local_ahead=0)
+        tree = self.new_tree("w")
+        self.commit_in(tree, "unmerged work")
+        fish(root, "_wt_rm --force w 2>&1")
+        result = fish(root, "_wt_rm w 2>&1")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("branch w is left -- --force deletes it", result.stdout)
+        self.assertNotEqual(git(root, "branch", "--list", "w"), "")
+
+    def test_forced_removal_never_deletes_the_default_branch_as_a_leftover(self):
+        root = self.make_repo(local_ahead=0)
+        git(root, "checkout", "-q", "-b", "side")
+        result = fish(root, "_wt_rm --force master 2>&1")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertNotEqual(git(root, "branch", "--list", "master"), "")
 
     def test_deleted_local_default_still_refuses_unmerged_work(self):
         root = self.make_repo(local_ahead=0)

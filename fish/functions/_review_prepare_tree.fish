@@ -72,9 +72,11 @@ set -l LINK_DIRS node_modules
 set -l escaped_root (string escape --style=regex -- $root)
 set -l sibling_trees (git -C $root worktree list --porcelain | string replace -rf "^worktree ($escaped_root/\.worktrees/.+)\$" '$1')
 
+# Sockets, pipes and devices are skipped: a running service's socket inside a copied data
+# directory cannot be recreated, and `cp` fails on it with "Operation not permitted".
 for name in $LOCAL_CONFIG
     if test -e "$root/$name"; and not test -e "$tree/$name"
-        cp -R "$root/$name" "$tree/$name"
+        rsync -aq --no-specials --no-devices "$root/$name" "$tree/"
     end
 end
 

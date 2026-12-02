@@ -27,7 +27,8 @@
 # Lands in `.worktrees/<name>`: inside the repository, where one ignore entry covers every
 # worktree and nothing has to be resolved to tell a worktree from a clone sitting beside it.
 #
-# Leaves the shell in the new worktree, since making one is never the thing you wanted.
+# Leaves the shell in the new worktree, since making one is never the thing you wanted, and
+# ends with its absolute path on a line of its own for a caller that is not this shell.
 
 argparse -n 'wt new' h/help -- $argv
 or return 1
@@ -160,12 +161,18 @@ set -l holder (git -C $root worktree list --porcelain | awk -v ref="branch refs/
     /^worktree / { path = substr($0, 10) }
     $0 == ref { print path; exit }')
 if test -n "$holder"
-    echo "wt new: $branch is already checked out at $holder -- work there, or name another branch"
+    set -l held_tip (git -C $root rev-parse --short "refs/heads/$branch")
+    echo "wt new: $branch is already checked out at $holder -- work there, or start $name from its tip: wt new $name $held_tip"
     return 1
 end
 
 if git -C $root show-ref --verify --quiet "refs/heads/$branch"
-    echo "wt new: checking out $branch"
+    if test "$branch" = "$name"
+        echo "wt new: checking out $branch"
+    else
+        set -l branch_tip (git -C $root rev-parse --short "refs/heads/$branch")
+        echo "wt new: checking out existing branch $branch -- no branch $name is made; to start $name from its tip: wt new $name $branch_tip"
+    end
     git -C $root worktree add -q $tree $branch; or return 1
 else if git -C $root show-ref --verify --quiet "refs/remotes/origin/$branch"
     echo "wt new: tracking origin/$branch"
@@ -210,10 +217,13 @@ _review_prepare_tree $root $tree worktree
 cd $tree
 echo "wt new: $name on $branch"
 
-# Last, so it is the line still on screen. Only when the branch was created off the stale
-# default: an existing or tracked branch, or a named start, never used that base.
+# Only when the branch was created off the stale default: an existing or tracked branch, or a
+# named start, never used that base.
 if test -n "$branched_off_default"; and test -n "$stale_ahead"; and test "$stale_ahead" -gt 0
     set -l local_tip (git -C $root rev-parse --short $stale_local_base)
     echo "wt new: WARNING local $stale_local_base is $stale_ahead commit(s) ahead of $stale_base -- this worktree won't have them"
     echo "wt new: to start from them, remove it and run: wt new $name $local_tip"
 end
+
+# Last, so it is the line still on screen.
+echo $tree

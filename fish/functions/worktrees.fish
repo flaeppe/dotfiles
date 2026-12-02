@@ -50,7 +50,8 @@ if set -q _flag_help
     echo "  wt --all                    every repository under the workspace root"
     echo "  wt --size                   measure each one on disk (slow)"
     echo "  wt new <name> [<branch>]    create one in .worktrees/ and prepare it"
-    echo "  wt rm [--force] <name>...   remove ones that hold nothing, and their branches"
+    echo "  wt rm [--force] <name>...   remove ones that hold nothing, and their branches;"
+    echo "                              --force also deletes a branch left without a worktree"
     return 0
 end
 
