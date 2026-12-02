@@ -36,9 +36,16 @@ class ToolchainPathGuardTest(unittest.TestCase):
     def run_guard(self, command, cwd, path=NO_TOOLCHAIN_PATH):
         env = dict(os.environ)
         env["PATH"] = path
-        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)})
+        payload = json.dumps(
+            {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
+        )
         return subprocess.run(
-            [str(GUARD)], input=payload, capture_output=True, text=True, env=env, timeout=10
+            [str(GUARD)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=10,
         )
 
     def fake_bin(self, name):
@@ -55,7 +62,9 @@ class ToolchainPathGuardTest(unittest.TestCase):
         repo.mkdir()
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
         if hooks_path is not None:
-            subprocess.run(["git", "config", "core.hooksPath", hooks_path], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "config", "core.hooksPath", hooks_path], cwd=repo, check=True
+            )
             hook_dir = repo / hooks_path
         else:
             hook_dir = repo / ".git" / "hooks"
@@ -103,16 +112,43 @@ class ToolchainPathGuardTest(unittest.TestCase):
     def test_allows_when_program_is_on_path(self):
         (self.root / ".envrc").write_text("use flake\n")
         bin_dir = self.fake_bin("yarn")
-        result = self.run_guard("yarn test", self.root, path=f"{bin_dir}:{NO_TOOLCHAIN_PATH}")
+        result = self.run_guard(
+            "yarn test", self.root, path=f"{bin_dir}:{NO_TOOLCHAIN_PATH}"
+        )
         self.assertEqual(result.returncode, 0)
 
     def test_refuses_git_dash_c_push_into_a_husky_repo(self):
-        repo = self.init_repo(hooks_path=".husky", hook_script=("pre-push", "#!/bin/sh\nyarn test\n"))
+        repo = self.init_repo(
+            hooks_path=".husky", hook_script=("pre-push", "#!/bin/sh\nyarn test\n")
+        )
         (repo / ".envrc").write_text("use flake\n")
         result = self.run_guard(f"git -C {repo} push", self.root)
         self.assertEqual(result.returncode, 2)
-        self.assertIn("yarn is not on PATH outside direnv here", result.stderr)
+        self.assertIn("the pre-push hook needs the project toolchain", result.stderr)
+        self.assertIn("nothing ran", result.stderr)
         self.assertIn(f"direnv exec {repo} git -C {repo} push", result.stderr)
+
+    def test_refuses_a_heredoc_commit_naming_the_hook_and_keeping_the_message(self):
+        repo = self.init_repo(
+            hooks_path=".husky", hook_script=("pre-commit", "#!/bin/sh\nyarn lint\n")
+        )
+        (repo / ".envrc").write_text("use flake\n")
+        command = (
+            "git commit -m \"$(cat <<'EOF'\n"
+            'fix: it\'s a "quoted" message\n\n'
+            "body with $HOME and `backticks`\n"
+            'EOF\n)"'
+        )
+        result = self.run_guard(command, repo)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("the pre-commit hook needs the project toolchain", result.stderr)
+        self.assertNotIn("yarn", result.stderr)
+        self.assertIn("nothing ran", result.stderr)
+        # The printed wrap's `bash -c` argument is the original command, byte for byte.
+        wrap = result.stderr.split("Run: ", 1)[1].rstrip("\n")
+        self.assertEqual(
+            shlex.split(wrap), ["direnv", "exec", ".", "bash", "-c", command]
+        )
 
     def test_allows_a_plain_git_commit_in_a_repo_with_no_hooks(self):
         repo = self.init_repo()
@@ -125,7 +161,12 @@ class ToolchainPathGuardTest(unittest.TestCase):
         env["PATH"] = NO_TOOLCHAIN_PATH
         payload = json.dumps({"tool_name": "Edit", "tool_input": {"file_path": "x"}})
         result = subprocess.run(
-            [str(GUARD)], input=payload, capture_output=True, text=True, env=env, timeout=10
+            [str(GUARD)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=10,
         )
         self.assertEqual(result.returncode, 0)
 
@@ -133,7 +174,12 @@ class ToolchainPathGuardTest(unittest.TestCase):
         env = dict(os.environ)
         env["PATH"] = NO_TOOLCHAIN_PATH
         result = subprocess.run(
-            [str(GUARD)], input="not json", capture_output=True, text=True, env=env, timeout=10
+            [str(GUARD)],
+            input="not json",
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=10,
         )
         self.assertEqual(result.returncode, 0)
 

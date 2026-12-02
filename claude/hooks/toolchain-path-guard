@@ -20,7 +20,7 @@ import shlex
 import shutil
 import subprocess
 import sys
-from typing import Final
+from typing import Final, NamedTuple
 
 import shellwords
 
@@ -36,6 +36,16 @@ GIT_GLOBAL_FLAGS_WITH_VALUE: Final = frozenset(
 MENTION_RE: Final = re.compile(r"\b(%s)\b" % "|".join(sorted(TOOLCHAIN_PROGRAMS)))
 
 
+class Need(NamedTuple):
+    """A toolchain program a command line will need on PATH."""
+
+    program: str
+    directory: str
+    # The git hook script (`pre-commit`, `pre-push`) that calls it, or None when
+    # the command line runs the program itself.
+    hook_name: str | None
+
+
 def toolchain_program(word: str | None) -> str | None:
     if not word:
         return None
@@ -44,7 +54,7 @@ def toolchain_program(word: str | None) -> str | None:
 
 
 def is_git(word: str | None) -> bool:
-    return word == "git" or bool(word) and word.endswith("/git")
+    return word == "git" or (bool(word) and word.endswith("/git"))
 
 
 def git(directory: str, *args: str) -> str | None:
@@ -58,7 +68,9 @@ def git(directory: str, *args: str) -> str | None:
     return result.stdout if result.returncode == 0 else None
 
 
-def git_subcommand_and_dir(words: list[str], git_index: int) -> tuple[str | None, str | None]:
+def git_subcommand_and_dir(
+    words: list[str], git_index: int
+) -> tuple[str | None, str | None]:
     """(subcommand, `-C` directory) for the `git` word at git_index."""
     directory = None
     index = git_index + 1
@@ -99,7 +111,11 @@ def hooks_directory(directory: str) -> str | None:
     configured = git(directory, "config", "--get", "core.hooksPath")
     if configured:
         configured = configured.strip()
-        return configured if os.path.isabs(configured) else os.path.join(directory, configured)
+        return (
+            configured
+            if os.path.isabs(configured)
+            else os.path.join(directory, configured)
+        )
     git_dir = git(directory, "rev-parse", "--git-dir")
     if not git_dir:
         return None
@@ -126,13 +142,13 @@ def toolchain_mentions(directory: str, hook_name: str) -> list[str]:
     return seen
 
 
-def candidates(command: str, cwd: str) -> list[tuple[str, str]]:
-    """(program, directory) for every toolchain program this command line
-    will need on PATH -- run directly, or reached through a `git commit`/
-    `git push` hook script. `direnv exec ... yarn` never surfaces one: the
-    leading word of that sub-command is `direnv`, not a toolchain program or
-    `git`, so it is never inspected here."""
-    found: list[tuple[str, str]] = []
+def candidates(command: str, cwd: str) -> list[Need]:
+    """Every toolchain program this command line will need on PATH -- run
+    directly, or reached through a `git commit`/`git push` hook script.
+    `direnv exec ... yarn` never surfaces one: the leading word of that
+    sub-command is `direnv`, not a toolchain program or `git`, so it is never
+    inspected here."""
+    found: list[Need] = []
     cd_target: str | None = None
     for segment in shellwords.sub_commands(shellwords.words_of(command)):
         word, index = shellwords.leading_command(segment)
@@ -143,7 +159,7 @@ def candidates(command: str, cwd: str) -> list[tuple[str, str]]:
             continue
         program = toolchain_program(word)
         if program:
-            found.append((program, resolve_directory(cd_target, cwd)))
+            found.append(Need(program, resolve_directory(cd_target, cwd), None))
             continue
         if is_git(word):
             subcommand, c_dir = git_subcommand_and_dir(segment, index)
@@ -152,18 +168,30 @@ def candidates(command: str, cwd: str) -> list[tuple[str, str]]:
                 continue
             directory = resolve_directory(c_dir or cd_target, cwd)
             for program in toolchain_mentions(directory, hook_name):
-                found.append((program, directory))
+                found.append(Need(program, directory, hook_name))
     return found
 
 
 def direnv_invocation(directory: str, command: str) -> str:
     """The shell line that runs `command` inside `directory`'s direnv environment."""
     # `direnv exec` runs one program: a `cd` or `&&` ahead of it would run outside the
-    # environment, so a compound command goes through `bash -c`.
+    # environment, so a compound command goes through `bash -c`. So does a heredoc:
+    # `shlex.quote` keeps its body byte for byte, where a bare paste would leave
+    # the body's `$(...)` and backticks to run outside the environment.
     words = shellwords.words_of(command)
-    if any(shellwords.is_operator(word) for word in words):
+    is_compound = any(shellwords.is_operator(word) for word in words)
+    if is_compound or shellwords.heredoc_bodies(command):
         return "direnv exec %s bash -c %s" % (directory, shlex.quote(command))
     return "direnv exec %s %s" % (directory, command)
+
+
+def refusal_reason(need: Need) -> str:
+    if need.hook_name:
+        return (
+            "the %s hook needs the project toolchain, "
+            "which is not on PATH outside direnv here" % need.hook_name
+        )
+    return "%s is not on PATH outside direnv here" % need.program
 
 
 def main() -> int:
@@ -177,15 +205,18 @@ def main() -> int:
 
     cwd = payload.get("cwd") or os.getcwd()
 
-    for program, directory in candidates(command, cwd):
-        if envrc_root(directory) is None:
+    for need in candidates(command, cwd):
+        if envrc_root(need.directory) is None:
             continue
-        if shutil.which(program) is not None:
+        if shutil.which(need.program) is not None:
             continue
-        display_directory = "." if directory == cwd else directory
+        display_directory = "." if need.directory == cwd else need.directory
         print(
-            "%s is not on PATH outside direnv here -- run: %s"
-            % (program, direnv_invocation(display_directory, command)),
+            "%s -- nothing ran. Run: %s"
+            % (
+                refusal_reason(need),
+                direnv_invocation(display_directory, command),
+            ),
             file=sys.stderr,
         )
         return 2
