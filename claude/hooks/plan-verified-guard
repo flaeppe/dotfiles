@@ -255,6 +255,22 @@ def stale(path: str, incoming: str, today: str) -> str | None:
     )
 
 
+def refusal(path: str, tool_name: str, tool_input: dict, today: str) -> str | None:
+    """Why this write to a path under PLAN_ROOT should be refused, or None."""
+    if path.startswith(EXEMPT) or is_reasoning_note(path):
+        return None
+    relative = os.path.relpath(path, PLAN_ROOT)
+    if OVERVIEW_DRAFT_DIR.search(relative) or STATE_INDEX.search(relative):
+        return None
+    if is_checkbox_only(edits_of(tool_name, tool_input)):
+        return None
+
+    reason = stale(path, edited_text(tool_name, tool_input), today)
+    if reason is None:
+        reason = banner_contradiction(path, tool_name, tool_input, today)
+    return reason
+
+
 def main() -> int:
     if os.environ.get(DISABLE):
         return 0
@@ -268,18 +284,8 @@ def main() -> int:
     path = os.path.realpath(tool_input.get("file_path", ""))
     if not path.startswith(PLAN_ROOT + os.sep) or not path.endswith(".md"):
         return 0
-    if path.startswith(EXEMPT) or is_reasoning_note(path):
-        return 0
-    relative = os.path.relpath(path, PLAN_ROOT)
-    if OVERVIEW_DRAFT_DIR.search(relative) or STATE_INDEX.search(relative):
-        return 0
-    if is_checkbox_only(edits_of(tool_name, tool_input)):
-        return 0
 
-    today = dt.date.today().isoformat()
-    reason = stale(path, edited_text(tool_name, tool_input), today)
-    if reason is None:
-        reason = banner_contradiction(path, tool_name, tool_input, today)
+    reason = refusal(path, tool_name, tool_input, dt.date.today().isoformat())
     if reason is None:
         return 0
 

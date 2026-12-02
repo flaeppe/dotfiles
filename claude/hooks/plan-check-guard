@@ -26,6 +26,9 @@ for why.
 
 from __future__ import annotations
 
+import datetime as dt
+import importlib.machinery
+import importlib.util
 import json
 import os
 import re
@@ -107,7 +110,7 @@ _NO_FRONTMATTER: Final = "okf no-frontmatter"
 NO_FRONTMATTER_HINT: Final = (
     "A report or note needs frontmatter too; the smallest block the plan "
     "guards accept on a new file:\n---\ntype: Record\nstatus: stable\nstage: Complete\n"
-    "date: YYYY-MM-DD\ndescription: \"<one line>\"\n"
+    'date: YYYY-MM-DD\ndescription: "<one line>"\n'
     "verified: {by: claude-code/<model id>, at: YYYY-MM-DD}\n---\n"
     "Or write it to the session scratchpad, which has no gate."
 )
@@ -208,6 +211,28 @@ def violations(me_bin: str, content: str, display: str) -> list[str] | None:
     return None  # usage error (2) or anything unexpected -- fail open
 
 
+def verified_refusal(path: str, tool_name: str, tool_input: dict) -> str | None:
+    """plan-verified-guard's refusal for the same write, so one blocked write
+    names the missing `verified:` stamp next to the check-file findings.
+    None when that guard would allow the write, is disabled, or cannot be
+    loaded (it is installed beside this file)."""
+    sibling = os.path.join(
+        os.path.dirname(os.path.realpath(__file__)), "plan-verified-guard"
+    )
+    loader = importlib.machinery.SourceFileLoader("plan_verified_guard", sibling)
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    if spec is None:
+        return None
+    guard = importlib.util.module_from_spec(spec)
+    try:
+        loader.exec_module(guard)
+    except (OSError, SyntaxError):
+        return None
+    if os.environ.get(guard.DISABLE):
+        return None
+    return guard.refusal(path, tool_name, tool_input, dt.date.today().isoformat())
+
+
 def main() -> int:
     if os.environ.get(DISABLE):
         return 0
@@ -242,6 +267,9 @@ def main() -> int:
         return 0
 
     message_lines = list(found)
+    verified_reason = verified_refusal(path, tool_name, tool_input)
+    if verified_reason:
+        message_lines.append(verified_reason)
     if any(_NO_FRONTMATTER in line for line in found):
         message_lines.append(NO_FRONTMATTER_HINT)
     if any(_UNKNOWN_TYPE in line for line in found):

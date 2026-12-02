@@ -106,10 +106,13 @@ End state.
 - [ ] something with no marker
 """
 
-JOURNAL_GOAL_AND_EMPTY_DONE_WHEN = JOURNAL_GOAL_WITH_CHECK + """
+JOURNAL_GOAL_AND_EMPTY_DONE_WHEN = (
+    JOURNAL_GOAL_WITH_CHECK
+    + """
 ## Done when
 - [ ] something with no marker
 """
+)
 
 JOURNAL_GOAL_FENCED_CHECK = """---
 status: draft
@@ -123,6 +126,17 @@ date: 2026-09-11
 ```
 - [ ] something (step 1; CHECK: Checks t1)
 ```
+"""
+
+JOURNALED_BUILD_NO_OVERVIEW_NO_STAMP = """---
+status: draft
+stage: Draft
+type: Build
+date: 2026-12-02
+journal: me/feedback-queue
+expires: 2026-12-30
+---
+# test
 """
 
 
@@ -149,7 +163,12 @@ class PlanCheckGuardTest(unittest.TestCase):
             env.update(env_overrides)
         payload = json.dumps({"tool_name": tool_name, "tool_input": tool_input})
         return subprocess.run(
-            [str(GUARD)], input=payload, capture_output=True, text=True, env=env, timeout=10
+            [str(GUARD)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=10,
         )
 
     def write_result(self, rel_path, content, tool_name="Write"):
@@ -179,7 +198,7 @@ class PlanCheckGuardTest(unittest.TestCase):
     def test_allows_a_report_carrying_the_hinted_block(self):
         block = (
             "---\ntype: Record\nstatus: stable\nstage: Complete\n"
-            "date: 2026-11-10\ndescription: \"x\"\n"
+            'date: 2026-11-10\ndescription: "x"\n'
             "verified: {by: claude-code/test-model, at: 2026-11-10}\n---\n# report\n"
         )
         result = self.write_result("foo/report-ok.md", block)
@@ -190,6 +209,14 @@ class PlanCheckGuardTest(unittest.TestCase):
         result = self.write_result("foo/008-plan.md", content)
         self.assertEqual(result.returncode, 2)
         self.assertIn("pick-one proposal -> Decision", result.stderr)
+
+    def test_new_plan_refusal_names_every_refusal_overview_and_verified_stamp(self):
+        result = self.write_result(
+            "foo/009-plan.md", JOURNALED_BUILD_NO_OVERVIEW_NO_STAMP
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("## Overview", result.stderr)
+        self.assertIn("must carry `verified:", result.stderr)
 
     def test_allows_in_progress_with_a_check(self):
         result = self.write_result("foo/002-plan.md", IN_PROGRESS_WITH_CHECK)
@@ -204,7 +231,9 @@ class PlanCheckGuardTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
 
     def test_allows_an_overview_draft_fragment_without_frontmatter(self):
-        result = self.write_result("proj/018-overview-draft/part.md", "## Impact\nnone\n")
+        result = self.write_result(
+            "proj/018-overview-draft/part.md", "## Impact\nnone\n"
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_allows_reasoning_directory_unconditionally(self):
@@ -215,7 +244,12 @@ class PlanCheckGuardTest(unittest.TestCase):
         env = dict(os.environ)
         env["HOME"] = str(self.home)
         result = subprocess.run(
-            [str(GUARD)], input="not json", capture_output=True, text=True, env=env, timeout=10
+            [str(GUARD)],
+            input="not json",
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=10,
         )
         self.assertEqual(result.returncode, 0)
 
@@ -230,7 +264,9 @@ class PlanCheckGuardTest(unittest.TestCase):
 
         me_dir = os.path.dirname(_shutil.which("me") or "")
         pruned_path = os.pathsep.join(
-            part for part in os.environ.get("PATH", "").split(os.pathsep) if part != me_dir
+            part
+            for part in os.environ.get("PATH", "").split(os.pathsep)
+            if part != me_dir
         )
         result = self.run_guard(
             "Write",
@@ -257,7 +293,11 @@ class PlanCheckGuardTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 2)
 
-        target.write_text(DRAFT_NO_CHECK.replace("# test", "# test\n\n## Done when\n- x (CHECK: true)"))
+        target.write_text(
+            DRAFT_NO_CHECK.replace(
+                "# test", "# test\n\n## Done when\n- x (CHECK: true)"
+            )
+        )
         result = self.run_guard(
             "Edit",
             {
@@ -279,7 +319,11 @@ class PlanCheckGuardTest(unittest.TestCase):
         target.write_text(JOURNAL_GOAL_WITH_CHECK)
         result = self.run_guard(
             "Edit",
-            {"file_path": str(target), "old_string": "End state.", "new_string": "End state, edited."},
+            {
+                "file_path": str(target),
+                "old_string": "End state.",
+                "new_string": "End state, edited.",
+            },
         )
         self.assertEqual(result.returncode, 0)
 
