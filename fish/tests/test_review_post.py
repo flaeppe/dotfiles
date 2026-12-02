@@ -60,7 +60,7 @@ class ReviewPostTests(unittest.TestCase):
         self.make_pull_request()
 
     def make_pull_request(self):
-        """A review worktree at `reviewed`; `tip` is a later commit of the same repository.
+        """A review worktree at `reviewed`; `tip` is a later commit of the same repo.
 
         `reviewed` adds a line to both files; `tip` rewrites only b.txt.
         """
@@ -116,7 +116,9 @@ class ReviewPostTests(unittest.TestCase):
             )
         )
 
-    def review_post(self, *flags, tip=None):
+    def review_post(
+        self, *flags, tip=None, target=PULL_REQUEST, cwd=None, clone_root=None
+    ):
         env = {
             **os.environ,
             **GIT_ENV,
@@ -127,10 +129,12 @@ class ReviewPostTests(unittest.TestCase):
             "STUB_PR_TIP": tip or self.tip,
             "STUB_PAYLOAD_FILE": str(self.payload_file),
         }
-        script = f"{PRELUDE}\n_review_post {PULL_REQUEST} {' '.join(flags)} 2>&1"
+        if clone_root:
+            env["REVIEW_CLONE_ROOT"] = str(clone_root)
+        script = f"{PRELUDE}\n_review_post {target} {' '.join(flags)} 2>&1"
         return subprocess.run(
             ["fish", "--no-config", "-c", script],
-            cwd=self.root,
+            cwd=cwd or self.root,
             env=env,
             capture_output=True,
             text=True,
@@ -149,7 +153,9 @@ class ReviewPostTests(unittest.TestCase):
         result = self.review_post()
         self.assertEqual(result.returncode, 0, result.stdout)
         payload = json.loads(self.payload_file.read_text())
-        self.assertEqual([comment["path"] for comment in payload["comments"]], ["a.txt"])
+        self.assertEqual(
+            [comment["path"] for comment in payload["comments"]], ["a.txt"]
+        )
         self.assertIn("`b.txt:4` — on b", payload["body"])
 
     def test_unmoved_head_posts_on_the_reviewed_commit(self):
@@ -172,6 +178,88 @@ class ReviewPostTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn(f"at {self.tip[:7]}", result.stdout)
         self.assertFalse(self.payload_file.exists())
+
+    def test_posted_once_second_post_refuses_and_names_when(self):
+        self.write_post_json(rechecked_head=self.tip)
+        self.assertEqual(self.review_post().returncode, 0)
+        self.payload_file.unlink()
+        archived = list(self.post_json.parent.glob("post.*.json"))
+        self.assertEqual(len(archived), 1)
+        self.assertFalse(self.post_json.exists())
+
+        result = self.review_post()
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("was posted at", result.stdout)
+        self.assertFalse(self.payload_file.exists())
+
+    def test_posts_from_a_url_in_another_directory(self):
+        clones = self.base / "clones"
+        clones.mkdir()
+        (clones / "r").symlink_to(self.root)
+        elsewhere = self.base / "elsewhere"
+        elsewhere.mkdir()
+        self.write_post_json(rechecked_head=self.tip)
+
+        result = self.review_post(
+            target=f"https://github.com/o/r/pull/{PULL_REQUEST}",
+            cwd=elsewhere,
+            clone_root=clones,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(
+            json.loads(self.payload_file.read_text())["commit_id"], self.tip
+        )
+
+    def test_dry_run_leaves_post_json_for_posting_once(self):
+        self.write_post_json(rechecked_head=self.tip)
+        self.assertEqual(self.review_post("--dry-run").returncode, 0)
+        self.assertTrue(self.post_json.exists())
+
+    def test_span_comment_posts_with_start_line_and_line(self):
+        self.write_post_json(
+            comments=[
+                {
+                    "path": "a.txt",
+                    "start_line": 2,
+                    "line": 4,
+                    "side": "RIGHT",
+                    "body": "span",
+                }
+            ]
+        )
+        result = self.review_post(tip=self.reviewed)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        comment = json.loads(self.payload_file.read_text())["comments"][0]
+        self.assertEqual(
+            (comment["start_line"], comment["start_side"], comment["line"]),
+            (2, "RIGHT", 4),
+        )
+
+    def test_span_running_past_its_hunk_is_clamped_and_says_so(self):
+        self.write_post_json(
+            comments=[
+                {
+                    "path": "a.txt",
+                    "start_line": 3,
+                    "line": 9,
+                    "side": "RIGHT",
+                    "body": "span",
+                }
+            ]
+        )
+        result = self.review_post(tip=self.reviewed)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        comment = json.loads(self.payload_file.read_text())["comments"][0]
+        self.assertEqual((comment["start_line"], comment["line"]), (3, 4))
+        self.assertIn("`a.txt:3-9`", comment["body"])
+
+    def test_single_line_comment_has_no_start_line(self):
+        self.write_post_json()
+        self.review_post(tip=self.reviewed)
+        comments = json.loads(self.payload_file.read_text())["comments"]
+        self.assertTrue(all("start_line" not in comment for comment in comments))
 
 
 if __name__ == "__main__":

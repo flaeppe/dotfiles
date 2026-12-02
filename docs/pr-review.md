@@ -295,8 +295,9 @@ review <pr> [--stack]
 `<pr>` is a bare number in this repository, or a pull-request URL naming another one
 — own PRs included, so a link pasted out of a browser or Slack works exactly like a
 number typed by hand. A URL for another repository hands off to that repository's
-own clone, found as a sibling directory (`_review_pr_ref.fish`); `review skim`
-accepts the same argument shape.
+own clone (`_review_pr_ref.fish`): a sibling of the current repository, else
+`$REVIEW_CLONE_ROOT/<repo>`, so the URL works from any directory when that variable is
+set. `review skim` and `review post` accept the same argument shape.
 
 Resolves the PR, fetches its head, creates both worktrees, copies in the gitignored
 local configuration a fresh worktree lacks (so the toolchain activates), writes
@@ -378,7 +379,7 @@ when the tree never moved); a checkout git still refuses -- uncommitted edits th
 markers, in a file the new commits change -- puts every marker back and leaves the tree as it was.
 
 ```
-review post <pr> [--dry-run]
+review post <pr|url> [--dry-run]
 ```
 
 Posts `.review/post.json` as one GitHub review: deterministic and LLM-free, it checks
@@ -391,6 +392,11 @@ is past the reviewed one: it lists the comments on files the new commits touch, 
 once `post.json` names that head as `rechecked_head`, on that head; comments on files the
 new commits touch then move into the body, since their lines are the reviewed commit's. A merged PR is posted to as `COMMENT`. A body opening with "Approve" or "Request changes"
 is refused under a different `event`.
+
+A posted `post.json` is renamed `post.<UTC timestamp>.json`, so a second `review post`
+finds none, says when the last review was posted and refuses; a re-review composes a new
+`post.json`. A comment carrying `start_line` posts as a multi-line comment, clamped to the
+hunk its first line is in.
 
 ### Worktree preparation
 

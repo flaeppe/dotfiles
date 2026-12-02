@@ -14,7 +14,7 @@ set -l commands \
     "  review refresh <pr>                   move the head tree onto the PR's new head, markers kept" \
     "  review list                           every session in this repo, live or retired" \
     "  review retire <pr> [--force]          archive findings and suggestions, remove the worktrees" \
-    "  review post <pr> [--dry-run]          post .review/post.json as one PR review" \
+    "  review post <pr|url> [--dry-run]      post .review/post.json as one PR review" \
     "  review help | --help | -h             this text; `review <subcommand> --help` shows one line"
 
 if test -n "$argv[1]"

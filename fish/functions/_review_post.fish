@@ -3,10 +3,19 @@
 # from the REVIEW[n] markers, `.review/summary.md` and whatever else `.review/` holds --
 # is a session's job; see docs/pr-review.md.
 #
-#   review post <pr> [--dry-run]
+#   review post <pr|url> [--dry-run]
 #
 # `post.json` is `{"event": "APPROVE"|"COMMENT"|"REQUEST_CHANGES", "body": "...",
-# "comments": [{"path", "line", "side", "body"}, ...]}`.
+# "comments": [{"path", "line", "side", "body", "start_line"?}, ...]}`. A comment with
+# `start_line` covers `start_line` through `line`; GitHub takes a multi-line comment only
+# inside one hunk, so a span running past the end of its starting hunk is clamped to the
+# hunk and its comment says where the rest went.
+#
+# A pull-request URL runs this in the clone `_review_pr_ref` resolves.
+#
+# A posted review's `post.json` is renamed `post.<UTC timestamp>.json`: with no `post.json`
+# left, a second `review post` says when the last one went out and refuses, until a
+# re-review composes a new one.
 #
 # Each comment's `path`+`line` is checked against the PR's own diff, this session's base
 # to the commit the review posts on -- the same two revisions GitHub diffs, measured
@@ -29,9 +38,11 @@
 # "Approve" or "Request changes" under a different event.
 
 if contains -- --help $argv; or contains -- -h $argv
-    echo "Usage: review post <pr-number> [--dry-run]"
+    echo "Usage: review post <pr-number|pr-url> [--dry-run]"
     echo ""
     echo "Posts .review/post.json (event, body, comments[]) as one GitHub PR review."
+    echo "A comment with start_line posts as a multi-line comment, start_line through line."
+    echo "A posted post.json is renamed post.<UTC timestamp>.json; posting again refuses."
     echo "A comment whose path:line isn't in the PR's diff moves into the body instead"
     echo "of being dropped. --dry-run prints what would post and posts nothing."
     echo "Refuses while the PR's head is past the reviewed one, until post.json"
@@ -48,10 +59,21 @@ for arg in $argv
         set dry_run 1
     else if string match -qr '^\d+$' -- $arg
         set pr $arg
+    else if string match -qr 'github\.com/[^/]+/[^/]+/pull/\d+' -- $arg
+        set -l ref (_review_pr_ref $arg)
+        or return 1
+        set -l fields (string split \t -- $ref)
+        set -l flags
+        test $dry_run -eq 1; and set flags --dry-run
+        pushd $fields[1] >/dev/null
+        _review_post $fields[2] $flags
+        set -l result $status
+        popd >/dev/null
+        return $result
     end
 end
 if test -z "$pr"
-    echo "Usage: review post <pr-number> [--dry-run]"
+    echo "Usage: review post <pr-number|pr-url> [--dry-run]"
     return 1
 end
 
@@ -94,6 +116,12 @@ if test (count $stale_markers) -gt 0
     return 1
 end
 if not test -f $post_json
+    set -l posted (path sort -- $review_tree/.review/post.*.json)
+    if test (count $posted) -gt 0
+        set -l stamp (string replace -r '.*/post\.(.*)\.json$' '$1' -- $posted[-1])
+        echo "review post: the last review of $pr was posted at $stamp -- nothing to post until a re-review composes a new $post_json"
+        return 1
+    end
     echo "review post: no $post_json -- compose it first, then run this"
     return 1
 end
@@ -212,6 +240,7 @@ set -l moved_orphans
 for comment in $all_comments
     set -l path (printf '%s' $comment | jq -r '.path')
     set -l line (printf '%s' $comment | jq -r '.line')
+    set -l span_start (printf '%s' $comment | jq -r '.start_line // empty')
     set -l body (printf '%s' $comment | jq -r '.body' | string collect)
 
     # Three lines of context is what GitHub's diff view carries, and a context line takes
@@ -222,20 +251,38 @@ for comment in $all_comments
     end
 
     set -l ok 0
+    set -l anchor_start
+    set -l anchor_line $line
     for hunk in (git -C $review_tree diff --unified=3 $base $post_head -- $path | string match -r '^@@ .* @@')
         set -l m (string match -r -- '@@ -\d+,?\d* \+(\d+),?(\d*) @@' $hunk)
         test (count $m) -lt 3; and continue
         set -l new_start $m[2]
         set -l new_count $m[3]
         test -z "$new_count"; and set new_count 1
-        if test $new_count -gt 0; and test $line -ge $new_start; and test $line -lt (math "$new_start + $new_count")
+        test $new_count -gt 0; or continue
+        set -l new_end (math "$new_start + $new_count - 1")
+        # A span anchors in the hunk its first line is in, clamped to that hunk's end.
+        if test -n "$span_start"; and test $span_start -lt $line; and test $span_start -ge $new_start; and test $span_start -le $new_end
+            set ok 1
+            set anchor_start $span_start
+            if test $line -gt $new_end
+                set anchor_line $new_end
+                set body "$body"\n\n"(This comment covers `$path:$span_start-$line`; GitHub's diff carries only up to line $new_end.)"
+            end
+            break
+        end
+        if test $line -ge $new_start; and test $line -le $new_end
             set ok 1
             break
         end
     end
+    test "$anchor_start" = "$anchor_line"; and set anchor_start
 
-    if test $ok -eq 1
-        set -a anchored (jq -nc --arg path $path --argjson line $line --arg body $body \
+    if test $ok -eq 1; and test -n "$anchor_start"
+        set -a anchored (jq -nc --arg path $path --argjson start_line $anchor_start --argjson line $anchor_line --arg body $body \
+            '{path: $path, start_line: $start_line, start_side: "RIGHT", line: $line, side: "RIGHT", body: $body}')
+    else if test $ok -eq 1
+        set -a anchored (jq -nc --arg path $path --argjson line $anchor_line --arg body $body \
             '{path: $path, line: $line, side: "RIGHT", body: $body}')
     else
         set -a orphaned "- `$path:$line` — "$body
@@ -260,7 +307,7 @@ if test $dry_run -eq 1
     echo (count $anchored)" inline comment(s):"
     for comment in $anchored
         set -l path (printf '%s' $comment | jq -r '.path')
-        set -l line (printf '%s' $comment | jq -r '.line')
+        set -l line (printf '%s' $comment | jq -r '(.start_line | if . then "\(.)-" else "" end) + "\(.line)"')
         set -l preview (printf '%s' $comment | jq -r '.body' | head -1)
         echo "  $path:$line  $preview"
     end
@@ -306,3 +353,5 @@ echo "  $review_url"
 # already on GitHub, so a failed record warns and does not fail the post.
 me reviews-given record --repo $slug --pr $pr --head $post_head --review-id $review_id --post-json $post_json
 or echo "review post: the review is posted, but recording it in state/reviews-given.jsonl failed" >&2
+
+mv $post_json (string replace -r '\.json$' "."(date -u +%Y%m%dT%H%M%SZ)".json" -- $post_json)
