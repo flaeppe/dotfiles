@@ -172,6 +172,13 @@ it("expires token after 1 hour", () => {
 });
 ```
 
+## Assertions
+
+- Forced failures name the error: `toThrow("message")` or `rejects.toThrow(...)`; an empty `toThrow()` also passes when an earlier step fails first.
+- Which rows were written: compare sorted ids with `toEqual`; a count passes with one row stored twice and one dropped.
+- `it.fails` passes on any failure, so pair it with a plain test on the same fixture asserting the run reached the defect.
+- Branches no test enters: `c8` (`vitest run --coverage`).
+
 ## Test Utilities
 
 For complex test suites, consider a `TestHarness` class to centralize:
@@ -225,3 +232,4 @@ This pattern keeps test files clean and centralizes common setup logic.
 | Testing implementation details | Couples tests to internals | Test outcomes |
 | Nested describe > 2 levels | Hard to read | Flatten or split files |
 | "should" in test names | Verbose, unnecessary | Use verb-based names |
+| Real timers or sleeps in a test | Load flakes, slow runs | `vi.useFakeTimers()` or an injected clock |

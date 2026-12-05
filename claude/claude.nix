@@ -5,6 +5,10 @@ let
   # Do NOT run `codebase-memory-mcp install`/`update`: it mutates ~/.claude
   # (hooks, skills) which this flake owns and would revert.
   inherit (unstable) codebase-memory-mcp;
+
+  # Skills that are also linked under rules/ (same file), so a session outside
+  # an agent that preloads them still gets each by path.
+  testSkills = [ "test" "golang-test" "pytest" "vitest" "jest" ];
 in {
   # npx, for `ccusage` (statusline session-spend reporting) -- no first-party
   # `claude usage` CLI exists yet.
@@ -43,7 +47,10 @@ in {
       source = ./commands;
       recursive = true;
     };
-  };
+  } // lib.listToAttrs (map (name: {
+    name = ".claude/rules/${name}.md";
+    value.source = ./skills/${name}/SKILL.md;
+  }) testSkills);
 
   # Deploy hooks as executable copies (Nix store is read-only)
   home.activation.claudeHooks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''

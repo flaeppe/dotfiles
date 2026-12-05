@@ -153,6 +153,18 @@ def test_error_details():
     assert exc_info.value.field == "email"
 ```
 
+Forced failures name the error: `pytest.raises(X, match=...)`, never bare `Exception`. Ruff enforces it: B017 for `Exception`, PT011 for a broad type without `match=`.
+
+Which rows were written: `assert sorted(got_ids) == sorted(want_ids)`; a duplicate or a drop shows in the diff, where a count of two passes.
+
+Expected failures: `pytest.mark.xfail` passes on any failure, so pair it with a plain test that the run reached the defect.
+
+Branches no test enters: `coverage run --branch -m pytest`.
+
+## Temporary state
+
+`tmp_path` cleans itself. For a file handle use `tempfile.NamedTemporaryFile` or `TemporaryDirectory` as a context manager; never `mkdtemp` without a cleanup.
+
 ## Time Testing
 
 Use `freezegun` to prevent flaky time-dependent tests:

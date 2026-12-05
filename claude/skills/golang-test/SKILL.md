@@ -163,6 +163,31 @@ func TestProcessOrder(t *testing.T) {
 
 **Avoid `testify/mock` when possible** - interface-based fakes are clearer and don't require setup/verification boilerplate.
 
+## Whole-value and set assertions
+
+Compare the whole value, and print both sides:
+
+```go
+// not: if files[0].name != "con_1" || files[1].name != "ban_1" { ... }
+if !slices.Equal(got, tt.want) {
+	t.Fatalf("order = %v, want %v", got, tt.want)
+}
+```
+
+Which rows were written: `assert.ElementsMatch(t, wantIDs, gotIDs)`; a duplicate shows as an extra element, a drop as a missing one.
+
+Forced failures: `require.ErrorIs`, `ErrorAs` or `ErrorContains`. A bare `require.Error` also passes when an earlier step fails first, and no Go linter flags it (testifylint leaves it alone).
+
+Branches no test enters: `go test -coverprofile=c.out` then `go tool cover -html=c.out`.
+
+## Waits and concurrency
+
+- Code that sleeps or polls takes its clock and sleep as parameters; the test passes an instant one.
+- Force an overlap with a barrier (rendezvous); prove a lock with hold-and-release. Never with `time.Sleep`.
+- Every wait in a test selects on `ctx.Done()` as well, with `ctx` from `t.Context()` (Go 1.24), or `context.WithTimeout` over it where a tighter bound is needed. A receive that never comes otherwise runs until `go test -timeout` (10m) panics with a goroutine dump that hides the real failure.
+- `t.Fatal` runs on the test's own goroutine only. A hook the code under test calls (a rendezvous in an injected component) returns `fmt.Errorf("...: %w", ctx.Err())`; the test goroutine's own wait calls `t.Fatal` on `ctx.Done()`.
+- `testing/synctest` (Go 1.25) fails a test at once when every goroutine waits on its own channels. A goroutine waiting on network I/O is not durably blocked, so a database-backed test keeps the context bound.
+
 ## Anti-patterns
 
 | Don't | Why | Do Instead |
@@ -171,4 +196,6 @@ func TestProcessOrder(t *testing.T) {
 | `assert` for preconditions | Test continues with bad state | `require` for setup/preconditions |
 | Testing private functions | Couples tests to implementation | Test through public API |
 | Docstrings repeating test names | Redundant noise (see `test` skill) | Omit or add non-obvious context |
-| `time.Sleep()` in tests | Flaky, slow | Use channels or test doubles |
+| `time.Sleep()` in tests | Flaky, slow | Injected clock, barrier or channel |
+| `os.Environ()` for a child process | Inherits the real environment | Explicit `cmd.Env` |
+| Package-global swaps | Blocks `t.Parallel()` | Inject the dependency |
