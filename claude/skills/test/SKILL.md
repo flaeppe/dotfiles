@@ -17,6 +17,18 @@ Shape of a test: valid data → minimal modification → execute → assert outc
 
 Language mechanics: `golang-test`, `pytest`, `vitest`, `jest`.
 
+### Testing
+- Write tests for new functionality when a test framework exists; integration over unit
+  tests for business logic.
+- Don't mock. Inject at the component level — a client, a gateway, a service that may own
+  a database — never the database itself: business logic runs against the real one so
+  transactions stay real. A 1:1 interface over queries is a mock.
+- A test written for a fix must fail without it: revert the fix once and watch it go red.
+- A fix's failing case joins the nearest test of that behaviour, as a row or an assert;
+  a new test only when none exists.
+- Test behaviour, not content: an expected value copied from the source (a row, a string,
+  a config value) is a change detector — read the artifact instead.
+
 ## The lines
 
 The builder writes by these and a reviewer judges by the same lines.
