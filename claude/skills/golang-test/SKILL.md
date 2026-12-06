@@ -74,6 +74,8 @@ func TestWithTempFile(t *testing.T) {
 }
 ```
 
+A tree of files is `os.CopyFS(dir, fstest.MapFS{...})`, never a per-test writer.
+
 ## Assertions
 
 ### assert vs require

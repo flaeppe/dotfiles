@@ -42,6 +42,8 @@ The builder writes by these and a reviewer judges by the same lines.
 7. **A child process gets an explicit environment**, never the inherited one (`os.Environ()`).
 8. **Fixtures are made up.** No paths from this machine, no copies of live state, no names that resolve to a real target (`fake-ctx`, `registry.invalid`). A value copied in to reproduce a bug is fine.
 9. **A skip names the condition that lifts it.** A test that never runs is deleted.
+10. **A general-purpose helper lives once.** File write and read, tree builders, output capture and fake executables come from the module's shared test-support package; a test file declares no copy, and a change that edits a file holding a copy switches it.
+11. **A helper has no test of its own.** Its callers' tests cover it; only a contract suite running the real and the fake side by side tests support code.
 
 A brief or Done when that asks for a test may name the assert it needs, never an expected literal or list.
 
@@ -78,6 +80,12 @@ A brief or Done when that asks for a test may name the assert it needs, never an
 - **A test reads only what its own land gates.** A file owned by another module or repo, reached by symlink, a relative path out of the tree or a checked-in copy, turns red on changes this merge never ran.
 - **No schema change in a test.** No `CREATE`/`ALTER`/`DROP`, no migration of its own: a schema a test needs is a migration. Force a failure by injecting a failing component, not by renaming a table. A harness applying the migrations in setup is fine.
 - **Personal identity numbers** come from the issuing authority's published test list. A made-up number that passes the checksum can belong to a real person.
+
+## Helpers and fakes
+
+- **Look first, delete dead.** Search for an existing helper before writing one. A helper with no caller is deleted; one used once and over about 15 lines is inlined.
+- **A fake is smaller than what it fakes.** A fake that re-implements production logic is a second implementation: keep it smaller than the original, give it a contract suite, and name that suite beside the fake or its support package.
+- **A script fake is written once and checked.** A `#!/bin/sh` fake executable is written by the shared fake-executable helper, and checked against the real tool wherever the wrapper depends on the shape of its output.
 
 ## What to inject
 
