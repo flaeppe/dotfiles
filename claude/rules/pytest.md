@@ -5,6 +5,7 @@ paths:
   - "**/test_*.py"
   - "**/*_test.py"
   - "**/conftest.py"
+  - "**/.claude/anchors/pytest/README.md"
 ---
 
 # pytest

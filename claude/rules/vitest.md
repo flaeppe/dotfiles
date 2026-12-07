@@ -3,6 +3,7 @@ name: vitest
 description: Use when writing tests in TypeScript/JavaScript with Vitest
 paths:
   - "**/*.{test,spec}.{ts,tsx,js,jsx}"
+  - "**/.claude/anchors/vitest/README.md"
 ---
 
 # Vitest

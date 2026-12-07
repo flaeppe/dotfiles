@@ -3,6 +3,7 @@ name: golang-test
 description: Use when writing tests in Go with testify
 paths:
   - "**/*_test.go"
+  - "**/.claude/anchors/golang-test/README.md"
 ---
 
 # Go Testing

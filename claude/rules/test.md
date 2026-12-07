@@ -7,6 +7,7 @@ paths:
   - "**/*_test.py"
   - "**/conftest.py"
   - "**/*.{test,spec}.{ts,tsx,js,jsx}"
+  - "**/.claude/anchors/test/README.md"
 ---
 
 # Testing

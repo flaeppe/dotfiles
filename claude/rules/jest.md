@@ -3,6 +3,7 @@ name: jest
 description: Use when writing tests in TypeScript/JavaScript with Jest
 paths:
   - "**/*.{test,spec}.{ts,tsx,js,jsx}"
+  - "**/.claude/anchors/jest/README.md"
 ---
 
 # Jest
