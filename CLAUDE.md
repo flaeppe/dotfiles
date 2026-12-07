@@ -50,9 +50,6 @@ keep in sync.
 A rule without `paths:` loads unconditionally, which is what `CLAUDE.md` is for —
 add the frontmatter or put the file elsewhere.
 
-The five test skills (`claude/claude.nix` `testSkills`) are the one exception: each skill file is
-also linked under `~/.claude/rules/`, so a new test skill needs its name in that list.
-
 Adding one is: create the file, `nix run home-manager -- switch --flake .`. Nothing
 else. The deployed paths are nix-store symlinks, so nothing appears before
 activation.

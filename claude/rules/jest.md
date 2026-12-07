@@ -9,9 +9,9 @@ paths:
 
 ## Overview
 
-Jest and Vitest are API-compatible. Follow the `vitest` skill for all patterns and principles.
+Jest and Vitest are API-compatible. Follow the `vitest` rule for all patterns and principles.
 
-**REQUIRED BACKGROUND:** See also the `/test` and `/vitest` skills.
+**REQUIRED BACKGROUND:** See also the `test` and `vitest` rules.
 
 ## API Mapping
 

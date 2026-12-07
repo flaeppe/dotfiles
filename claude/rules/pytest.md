@@ -13,7 +13,7 @@ paths:
 
 pytest-specific patterns and mechanics. This skill covers framework features, not testing philosophy.
 
-**REQUIRED BACKGROUND:** See also the `/test` skill.
+**REQUIRED BACKGROUND:** See also the `test` rule.
 
 ## Reference Documentation
 
@@ -218,13 +218,13 @@ Test the interface (Protocol), not the implementation.
 
 | Don't | Why | Do Instead |
 |-------|-----|------------|
-| `unittest.mock.patch`, `pytest-mock` | Obscures dependencies, hard to trace | Design for DI (see `test` skill) |
+| `unittest.mock.patch`, `pytest-mock` | Obscures dependencies, hard to trace | Design for DI (see `test` rule) |
 | `@pytest.fixture` for `valid_data` | Unnecessary indirection | Plain function |
 | Fixtures returning mutable shared state | Test pollution | Return fresh copies |
 | `autouse=True` everywhere | Hidden behavior | Explicit fixture usage |
 | Missing cleanup in fixtures | Resource leaks | Always use `yield` + cleanup |
 | Expensive fixtures without session scope | Slow tests | Use `scope="session"` |
-| Docstrings repeating test names | Redundant noise (see `test` skill) | Omit or add non-obvious context |
+| Docstrings repeating test names | Redundant noise (see `test` rule) | Omit or add non-obvious context |
 | Testing implementation details | Couples tests to internals | Test outcomes via Protocol |
 | `-> None` return type on test functions | Unnecessary noise | Omit return type |
 | `@pytest.mark.parametrize("a,b,c", ...)` | Comma-separated string for multiple params | Use tuple: `(("a", "b", "c"), ...)` |

@@ -88,7 +88,7 @@ technical reasoning"; a direct question still gets a real answer.
 **When not to simplify.** Never strip input validation at trust boundaries,
 error handling that prevents data loss, security, or accessibility basics — and
 never drop anything explicitly requested (if I insist on the full version,
-build it, no re-arguing). Testing follows the `test` skill, not a lighter
+build it, no re-arguing). Testing follows the `test` rule, not a lighter
 bar. YAGNI does not apply to safety.
 
 ### Boundary Layers

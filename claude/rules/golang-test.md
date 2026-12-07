@@ -11,7 +11,7 @@ paths:
 
 Go testing patterns using testify for assertions and the standard library testing package.
 
-**REQUIRED BACKGROUND:** See also the `/test` skill.
+**REQUIRED BACKGROUND:** See also the `test` rule.
 
 ## Reference Documentation
 
@@ -197,7 +197,7 @@ Branches no test enters: `go test -coverprofile=c.out` then `go tool cover -html
 | `testify/mock` for everything | Verbose, implicit dependencies | Interface-based fakes with DI |
 | `assert` for preconditions | Test continues with bad state | `require` for setup/preconditions |
 | Testing private functions | Couples tests to implementation | Test through public API |
-| Docstrings repeating test names | Redundant noise (see `test` skill) | Omit or add non-obvious context |
+| Docstrings repeating test names | Redundant noise (see `test` rule) | Omit or add non-obvious context |
 | `time.Sleep()` in tests | Flaky, slow | Injected clock, barrier or channel |
 | `os.Environ()` for a child process | Inherits the real environment | Explicit `cmd.Env` |
 | Package-global swaps | Blocks `t.Parallel()` | Inject the dependency |

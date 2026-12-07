@@ -11,7 +11,7 @@ paths:
 
 Vitest-specific patterns and mechanics. This skill covers framework features, not testing philosophy.
 
-**REQUIRED BACKGROUND:** See also the `/test` skill.
+**REQUIRED BACKGROUND:** See also the `test` rule.
 
 ## Reference Documentation
 
@@ -53,7 +53,7 @@ describe("OrderService", () => {
 
 ## Test Naming
 
-Adapt the `test` skill's verb-based naming to `it()` syntax:
+Adapt the `test` rule's verb-based naming to `it()` syntax:
 
 ```typescript
 // Happy paths
@@ -228,7 +228,7 @@ This pattern keeps test files clean and centralizes common setup logic.
 | Don't | Why | Do Instead |
 |-------|-----|------------|
 | `vi.mock()` for business logic | Makes dependencies implicit | Design for DI |
-| Docstrings repeating test names | Redundant noise (see `test` skill) | Omit or add non-obvious context |
+| Docstrings repeating test names | Redundant noise (see `test` rule) | Omit or add non-obvious context |
 | Testing implementation details | Couples tests to internals | Test outcomes |
 | Nested describe > 2 levels | Hard to read | Flatten or split files |
 | "should" in test names | Verbose, unnecessary | Use verb-based names |
