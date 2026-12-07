@@ -11,7 +11,7 @@ paths:
 
 Go testing patterns using testify for assertions and the standard library testing package.
 
-**REQUIRED BACKGROUND:** See also the `/test` and `/golang` skills.
+**REQUIRED BACKGROUND:** See also the `/test` skill.
 
 ## Reference Documentation
 

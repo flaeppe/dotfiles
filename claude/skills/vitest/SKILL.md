@@ -11,7 +11,7 @@ paths:
 
 Vitest-specific patterns and mechanics. This skill covers framework features, not testing philosophy.
 
-**REQUIRED BACKGROUND:** See also the `/test` and `/typescript` skills.
+**REQUIRED BACKGROUND:** See also the `/test` skill.
 
 ## Reference Documentation
 
@@ -78,7 +78,7 @@ import { beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 
 // Runs before each test in this describe block
 beforeEach(async () => {
-  await truncateDatabase();
+  customerId = await seedCustomer(`customer-${randomUUID()}`);
 });
 
 // Runs after each test
@@ -98,7 +98,7 @@ afterAll(async () => {
 ```
 
 **When to use:**
-- `beforeEach`/`afterEach`: Isolated state per test (default)
+- `beforeEach`/`afterEach`: Isolated state per test (default): each test seeds rows under its own identity and asserts only on those; never truncate a shared table
 - `beforeAll`/`afterAll`: Expensive setup (DB connections, server start)
 
 ## Dependencies
@@ -136,9 +136,9 @@ it("can process order", async () => {
 });
 ```
 
-**When `vi.fn()` is acceptable:**
-- Testing callbacks/handlers that are passed as arguments
-- Creating simple test doubles when a class would be overkill
+**`vi.fn()` only as a callback argument; no `vi.mock`:**
+- A callback or handler the code receives as a parameter may be a `vi.fn()`
+- Any other double is a class that implements the injected interface
 
 ```typescript
 // Acceptable - testing a callback
@@ -153,7 +153,7 @@ it("calls onRetry when retry occurs", async () => {
 
 ## Time Testing
 
-Use `vi.useFakeTimers()` to control time:
+Only for code you cannot give a clock, use `vi.useFakeTimers()` to control time. Code that waits takes its clock and sleep as parameters, and the test passes an instant one:
 
 ```typescript
 import { vi } from "vitest";

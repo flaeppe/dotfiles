@@ -13,7 +13,7 @@ paths:
 
 pytest-specific patterns and mechanics. This skill covers framework features, not testing philosophy.
 
-**REQUIRED BACKGROUND:** See also the `/test` and `/python` skills.
+**REQUIRED BACKGROUND:** See also the `/test` skill.
 
 ## Reference Documentation
 
@@ -167,7 +167,7 @@ Branches no test enters: `coverage run --branch -m pytest`.
 
 ## Time Testing
 
-Use `freezegun` to prevent flaky time-dependent tests:
+Only for code you cannot give a clock, use `freezegun` to prevent flaky time-dependent tests:
 
 ```python
 from freezegun import freeze_time
