@@ -139,10 +139,9 @@ Body's last line, always: `<!-- pr:v1 -->`. A hook checks for it and blocks
 the create/edit without it — invisible in the rendered PR, so it costs
 nothing.
 
-    gh pr create --title "type(scope): subject" --body "$(cat <<'BODY'
-    ...
-    <!-- pr:v1 -->
-    BODY
-    )"
+Write the body to an absolute-path file with Write, then run `gh` alone in its
+own Bash call — chained with other commands, the hook refuses it:
+
+    gh pr create|edit --repo <owner>/<repo> --title "type(scope): subject" --body-file <absolute path>
 
 $ARGUMENTS
