@@ -88,6 +88,7 @@
       hooks = {
         pre-commit = pkgs.writeShellScript "pre-commit" (builtins.readFile ./hooks/pre-commit);
         commit-msg = pkgs.writeShellScript "commit-msg" (builtins.readFile ./hooks/commit-msg);
+        pre-push = pkgs.writeShellScript "pre-push" (builtins.readFile ./hooks/pre-push);
       };
 
       ignores = [

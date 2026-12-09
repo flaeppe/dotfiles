@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs a machine-local pre-push gate when one is installed; no-op otherwise.
+gate="$HOME/.claude/hooks/pre-push-gate"
+[ -x "$gate" ] || exit 0
+exec "$gate" "$@"
