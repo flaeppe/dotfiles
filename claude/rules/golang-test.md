@@ -67,7 +67,7 @@ func setupTest(t *testing.T) *Database {
 }
 
 func TestWithTempFile(t *testing.T) {
-	// Creates temp directory, auto-cleaned after test
+	// real disk: the code under test renames atomically (test rule, line 2, rung 4)
 	tmpDir := t.TempDir()
 	
 	testFile := filepath.Join(tmpDir, "test.txt")
@@ -75,7 +75,7 @@ func TestWithTempFile(t *testing.T) {
 }
 ```
 
-A tree of files is `os.CopyFS(dir, fstest.MapFS{...})`, never a per-test writer.
+A tree of files is a `fstest.MapFS{...}` read in place (`test` rule, line 2, rungs 2-3). `os.CopyFS(dir, fstest.MapFS{...})` into `t.TempDir()` is rung 4: only where the code under test needs a real path, with the reason in a comment. A hand-rolled writer loop is never the way to build the tree.
 
 ## Assertions
 

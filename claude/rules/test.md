@@ -35,7 +35,11 @@ Language mechanics: `golang-test`, `pytest`, `vitest`, `jest`.
 The builder writes by these and a reviewer judges by the same lines.
 
 1. **Assert what a user of the code observes.** An expected value copied from source, config or prose is a pin; derive the list or fail at runtime. Configuring a library (init options, an event filter) owes no test: it asserts the library's behaviour.
-2. **Every external process a test starts is paid on every run.** Use an in-memory or hand-written fake; run the real tool only where the tool is the behaviour under test.
+2. **Take the earliest rung that serves the assertion.** Every file a test writes, process it starts and network call it makes is paid on every run of the whole suite. Each step down needs a one-line reason in the test, a comment shaped like a lint suppression's.
+   1. No I/O: the code takes and returns values or bytes (a render's build step returns the page; assert on it).
+   2. In memory: a fake behind the seam the code already takes (`fstest.MapFS`, a buffer or `io.Writer`, an in-memory fs or store, a fake process runner, an in-process fake of a service).
+   3. Shared and read-only: a fixture built once per test binary or checked in (`testdata`, `embed`, one git repo built in `TestMain`), read in place through `fs.FS`, the test's own changes as an in-memory overlay. A copy per test is rung 4.
+   4. Real disk, process or network, per test: only when that boundary is the behaviour under test (atomic rename, permissions, symlinks, fsync, real git or CLI behaviour), or no seam exists yet. The reason then names the missing seam; adding the seam beats the write.
 3. **A log line is not behaviour.** Assert the return, the state or the published message. Only code whose subject is logging (a logger, a formatter, redaction) may assert log content. A decision whose only trace is a log line is a design hole: return it as a value, then assert that.
 4. **A new case is a row or an assert in the nearest test of that rule.** A new test only for a new rule.
 5. **No real sleeps and no real-clock waits.** Code that waits takes its clock and sleep as parameters; the test passes an instant one (`0`). Any wait in a test takes its deadline from the test.
@@ -77,7 +81,7 @@ A brief or Done when that asks for a test may name the assert it needs, never an
 - **Setup that runs the code under test shares its fate.** When the rule changes, the scenario silently changes too. Reach state through a seeder or literal rows; where setup must drive the rule, assert the precondition inside it.
 - **A case spells out its data.** Inline the literal; a merged dict or a flag plus `if` makes the reader run it in their head. The value an assertion turns on belongs in the case, even when other setup is shared.
 - **Load a dependency's state in bulk.** One round trip per step for every test is the cost (one `git` call per commit, one insert per row). Use the bulk form (import stream, multi-row insert, fixture file) and keep one equivalence test against the step-by-step path. Count round trips per test, not suite time.
-- **Self-cleaning temp state.** Temp files and directories delete themselves when the test ends, whether it passes or fails (`NamedTemporaryFile`, `tmp_path`, `t.TempDir()`); nothing is left in the shared temp directory.
+- **Self-cleaning temp state.** A temp file or directory is rung 4 of line 2 and carries its reason. It deletes itself when the test ends, whether it passes or fails (`NamedTemporaryFile`, `tmp_path`, `t.TempDir()`); nothing is left in the shared temp directory.
 - **A test reads only what its own land gates.** A file owned by another module or repo, reached by symlink, a relative path out of the tree or a checked-in copy, turns red on changes this merge never ran.
 - **No schema change in a test.** No `CREATE`/`ALTER`/`DROP`, no migration of its own: a schema a test needs is a migration. Force a failure by injecting a failing component, not by renaming a table. A harness applying the migrations in setup is fine.
 - **Personal identity numbers** come from the issuing authority's published test list. A made-up number that passes the checksum can belong to a real person.
