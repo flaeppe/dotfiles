@@ -15,7 +15,6 @@ paths:
 - **Concurrency safety**: prefer channels or mutexes with clear ownership; avoid sharing mutable maps without sync
 - **Zero-value friendly**: types should work when zero-initialized
 - **No package-level variables**: pass state through arguments or struct fields
-- **External calls are injected**: `exec.Command`, `os.WriteFile`/`Create`/`OpenFile`/`Rename`/`MkdirAll`/`Remove` and HTTP requests appear only in the real implementation of an interface named for what the caller wants (`Save(plan)`, not `WriteFile(path)`); the code that decides takes it as a parameter. Each spawn and write is paid on every call.
 - **Values over pointers**: pass and return structs by value unless the struct must be mutated
 - **Comma-ok assertions**: `v, ok := i.(T)` and check `ok`; a bare assertion panics on mismatch
 
