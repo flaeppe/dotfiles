@@ -99,7 +99,7 @@ logic belongs. Unless explicitly told otherwise, design systems so that:
 
 1. **Business logic exists as a plain language-level API** — functions and classes
    that can be called without any protocol awareness, and reachable from a CLI or
-   a test with nothing stood in for (components injected, the database real). This is the
+   a test with nothing stood in for (components injected — the network, child processes and the file system among them — the database real). This is the
    source of truth.
 2. **Boundary layers do exactly two things:**
    - Parse foreign data (request bodies, messages, events) into the types the
