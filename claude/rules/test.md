@@ -90,7 +90,7 @@ A brief or Done when that asks for a test may name the assert it needs, never an
 
 ## What to inject
 
-- **A tool the code only uses** (a spawned client, an HTTP service, a vendor SDK) enters through an injected seam named for the question the code asks ("what did the repository hold at revision R"), never the dependency's call shape (argument list, request path). The real and the in-memory implementation pass one shared contract suite; that is the only place the real dependency runs for code that only uses it.
+- **A dependency the code only uses** (a spawned client, an HTTP service, a vendor SDK, the file system) enters through an injected seam named for the question the code asks ("what did the repository hold at revision R"), never the dependency's call shape (argument list, request path, file path). The real and the in-memory implementation pass one shared contract suite; that is the only place the real dependency runs for code that only uses it.
 - **Where the code's job is the tool**, run the real one, as with a database.
 - **A tool that needs a login or network** but whose wrapper is under test: an executable script of that name first on `PATH`, so exit status, stdout, stdin and working directory cross a real process boundary.
 - **A tool that can act on real systems** has fixtures that name nothing real (line 8).
