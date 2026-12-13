@@ -42,7 +42,7 @@ The builder writes by these and a reviewer judges by the same lines.
    4. Real disk, process or network, per test: only when that boundary is the behaviour under test (atomic rename, permissions, symlinks, fsync, real git or CLI behaviour), or no seam exists yet. The reason then names the missing seam; adding the seam beats the write.
 3. **A log line is not behaviour.** Assert the return, the state or the published message. Only code whose subject is logging (a logger, a formatter, redaction) may assert log content. A decision whose only trace is a log line is a design hole: return it as a value, then assert that.
 4. **A new case is a row or an assert in the nearest test of that rule.** A new test only for a new rule.
-5. **No real sleeps and no real-clock waits.** Code that waits takes its clock and sleep as parameters; the test passes an instant one (`0`). Any wait in a test takes its deadline from the test.
+5. **No real sleeps and no real-clock waits.** Code that waits takes its clock and sleep as parameters; the test passes an instant one (`0`). Any wait in a test takes its deadline from the test. Code that reads "now" takes it injected too, and the test passes a fixed instant: `time.Now()` inside logic is a test that fails once its fixture dates age.
 6. **No package-global swaps.** Inject the dependency, so tests can run in parallel.
 7. **A child process gets an explicit environment**, never the inherited one (`os.Environ()`).
 8. **Fixtures are made up.** No paths from this machine, no copies of live state, no names that resolve to a real target (`fake-ctx`, `registry.invalid`). A value copied in to reproduce a bug is fine.
