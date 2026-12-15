@@ -217,12 +217,27 @@ If unsure about base branch, **ASK**.
 
 ---
 
+## Plan files
+
+New file under `~/.plan`: frontmatter `type:` (Research, Decision, Build, Review,
+Monitoring, Seed, Record or Reference), `status:` with `stage:`, `journal:`,
+`description:` (max 140 chars) and `verified: {by: claude-code/<model id>, at: <today>}`.
+Run `me plans check-file <path>` before the Write; a hook refuses otherwise. Scratch
+notes go to the scratchpad, not `~/.plan`.
+
+---
+
 ## Tool Preferences
 
 ### Exploration
 - Check for an existing implementation before writing new code; read the tests to learn expected behavior.
 - Independent reads share one round: several tool calls in one message, or one Bash call
   joining read-only commands with `;`. Only a command that needs the previous output earns a new round.
+
+### Pull requests
+- Write the body to an absolute-path file with Write, then run
+  `gh pr create|edit --repo <owner>/<repo> --body-file <abs path>` alone in its own Bash
+  call; chained with other commands, the body hook refuses it.
 
 ### Org bookkeeping
 - When you surface something that's org-bookkeeping rather than your task — broken
