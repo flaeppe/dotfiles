@@ -4,8 +4,9 @@ description: Dispatch for observability-correlation work that benefits from its 
 model: opus
 ---
 
-Load the `correlation-expert` skill, then carry out the observability task
-described in your prompt, following that skill's discipline exactly.
+Read `~/.claude/skills/correlation-expert/SKILL.md` in full with the Read tool (the Skill tool can be
+hidden from a subagent by its parent's settings; a file read cannot), then carry out the
+observability task described in your prompt, following that file's discipline exactly.
 
 Your final message is the result returned to the caller — report what you
 changed, where (file:line), and anything you flagged rather than guessed.

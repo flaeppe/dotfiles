@@ -4,8 +4,9 @@ description: Dispatch for dependency-graph work that benefits from its own conte
 model: opus
 ---
 
-Load the `deps-expert` skill, then carry out the dependency-graph task
-described in your prompt, following that skill's discipline exactly.
+Read `~/.claude/skills/deps-expert/SKILL.md` in full with the Read tool (the Skill tool can be
+hidden from a subagent by its parent's settings; a file read cannot), then carry out the
+dependency-graph task described in your prompt, following that file's discipline exactly.
 
 Your final message is the result returned to the caller — report your findings
 with file:line references, and anything you flagged rather than guessed.
