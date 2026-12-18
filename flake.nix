@@ -9,13 +9,17 @@
     # instead of every closure being rebuilt locally.
     nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     flake-utils.url = "github:numtide/flake-utils";
+    # codebase-memory-mcp alone comes from this pin, so bumping the package
+    # does not move the main nixpkgs lock (and every package with it).
+    nixpkgs-codebase-memory.url =
+      "github:nixos/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575";
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = { nixpkgs, home-manager, flake-utils, ... }:
+  outputs = { nixpkgs, nixpkgs-codebase-memory, home-manager, flake-utils, ... }:
     let
       # The same nixpkgs, re-imported to permit the unfree packages opted into
       # by name. Modules receive this as `unstable`; it is no longer a newer
@@ -37,6 +41,8 @@
         extraSpecialArgs = {
           isWork = false;
           unstable = archUnstable;
+          codebase-memory-mcp =
+            nixpkgs-codebase-memory.legacyPackages.${archSystem}.codebase-memory-mcp;
         };
         modules = [
           ./arch.nix
@@ -66,6 +72,8 @@
             inherit pkgs;
             extraSpecialArgs = {
               unstable = unstable;
+              codebase-memory-mcp =
+                nixpkgs-codebase-memory.legacyPackages.${system}.codebase-memory-mcp;
               isWork = true;
             };
             modules = [

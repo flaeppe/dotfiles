@@ -1,11 +1,8 @@
-{ pkgs, lib, unstable, ... }:
-let
-  # MCP binary from nixpkgs-unstable; tracks the channel on `nix flake update`.
-  # Provides only the executable -- the discovery hook + skill are wired below.
-  # Do NOT run `codebase-memory-mcp install`/`update`: it mutates ~/.claude
-  # (hooks, skills) which this flake owns and would revert.
-  inherit (unstable) codebase-memory-mcp;
-in {
+# codebase-memory-mcp comes from its own nixpkgs pin (`nixpkgs-codebase-memory`
+# in flake.nix). It provides only the executable -- the discovery hook + skill
+# are wired below. Do NOT run `codebase-memory-mcp install`/`update`: it mutates
+# ~/.claude (hooks, skills) which this flake owns and would revert.
+{ pkgs, lib, codebase-memory-mcp, ... }: {
   # npx, for `ccusage` (statusline session-spend reporting) -- no first-party
   # `claude usage` CLI exists yet.
   home.packages = [ pkgs.nodejs ];
